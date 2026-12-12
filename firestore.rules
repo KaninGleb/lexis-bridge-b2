@@ -1,0 +1,249 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSkillScores(scores) {
+      return scores is map
+        && scores.keys().hasAll(['vocabulary', 'grammar', 'listening', 'speaking', 'reading', 'writing'])
+        && scores.keys().hasOnly(['vocabulary', 'grammar', 'listening', 'speaking', 'reading', 'writing'])
+        && scores.vocabulary is number && scores.vocabulary >= 0 && scores.vocabulary <= 100
+        && scores.grammar is number && scores.grammar >= 0 && scores.grammar <= 100
+        && scores.listening is number && scores.listening >= 0 && scores.listening <= 100
+        && scores.speaking is number && scores.speaking >= 0 && scores.speaking <= 100
+        && scores.reading is number && scores.reading >= 0 && scores.reading <= 100
+        && scores.writing is number && scores.writing >= 0 && scores.writing <= 100;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'currentEstimate', 'targetLevel',
+          'streakDays', 'lastActiveDate', 'totalXp', 'diagnosticCompleted',
+          'skillScores', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'currentEstimate', 'targetLevel',
+          'streakDays', 'lastActiveDate', 'totalXp', 'diagnosticCompleted',
+          'skillScores', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 160
+        && data.currentEstimate is string && data.currentEstimate.size() <= 10 && data.currentEstimate in ['A2', 'B1', 'B1+', 'B2']
+        && data.targetLevel is string && data.targetLevel.size() <= 10 && data.targetLevel == 'B2'
+        && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 36500
+        && data.lastActiveDate is string && data.lastActiveDate.size() >= 8 && data.lastActiveDate.size() <= 20
+        && data.totalXp is number && data.totalXp >= 0 && data.totalXp <= 10000000
+        && data.diagnosticCompleted is bool
+        && isValidSkillScores(data.skillScores)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVocabProgress(data, wordId) {
+      return data.keys().hasAll([
+          'wordId', 'intervalDays', 'easeFactor', 'repetitions', 'status',
+          'nextReviewAt', 'lastReviewedAt', 'isCustom', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'wordId', 'intervalDays', 'easeFactor', 'repetitions', 'status',
+          'nextReviewAt', 'lastReviewedAt', 'isCustom', 'updatedAt',
+          'deckId', 'word', 'ipa', 'partOfSpeech', 'level',
+          'translationRu', 'definitionEn', 'exampleEn', 'exampleRu', 'collocations', 'nuanceRu'
+        ])
+        && data.wordId is string && data.wordId == wordId && isValidId(data.wordId)
+        && data.intervalDays is number && data.intervalDays >= 0 && data.intervalDays <= 36500
+        && data.easeFactor is number && data.easeFactor >= 1.0 && data.easeFactor <= 5.0
+        && data.repetitions is number && data.repetitions >= 0 && data.repetitions <= 10000
+        && data.status is string && data.status.size() <= 20 && data.status in ['new', 'learning', 'mastered']
+        && data.nextReviewAt is number && data.nextReviewAt >= 0
+        && data.lastReviewedAt is number && data.lastReviewedAt >= 0
+        && data.isCustom is bool
+        && data.updatedAt is timestamp
+        && (!('deckId' in data) || (data.deckId is string && data.deckId.size() <= 60))
+        && (!('word' in data) || (data.word is string && data.word.size() >= 1 && data.word.size() <= 100))
+        && (!('ipa' in data) || (data.ipa is string && data.ipa.size() <= 100))
+        && (!('partOfSpeech' in data) || (data.partOfSpeech is string && data.partOfSpeech.size() <= 40))
+        && (!('level' in data) || (data.level is string && data.level.size() <= 10))
+        && (!('translationRu' in data) || (data.translationRu is string && data.translationRu.size() <= 240))
+        && (!('definitionEn' in data) || (data.definitionEn is string && data.definitionEn.size() <= 400))
+        && (!('exampleEn' in data) || (data.exampleEn is string && data.exampleEn.size() <= 400))
+        && (!('exampleRu' in data) || (data.exampleRu is string && data.exampleRu.size() <= 400))
+        && (!('nuanceRu' in data) || (data.nuanceRu is string && data.nuanceRu.size() <= 300))
+        && (!('collocations' in data) || (data.collocations is list && data.collocations.size() <= 8 && (data.collocations.size() == 0 || data.collocations[0] is string)));
+    }
+
+    function isValidModuleProgress(data, moduleId) {
+      return data.keys().hasAll([
+          'moduleId', 'completedExerciseIds', 'correctCount', 'attemptCount',
+          'bestScore', 'mastered', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'moduleId', 'completedExerciseIds', 'correctCount', 'attemptCount',
+          'bestScore', 'mastered', 'updatedAt'
+        ])
+        && data.moduleId is string && data.moduleId == moduleId && isValidId(data.moduleId)
+        && data.completedExerciseIds is list && data.completedExerciseIds.size() <= 40
+        && (data.completedExerciseIds.size() == 0 || data.completedExerciseIds[0] is string)
+        && data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 10000
+        && data.attemptCount is number && data.attemptCount >= 0 && data.attemptCount <= 10000
+        && data.bestScore is number && data.bestScore >= 0 && data.bestScore <= 100
+        && data.mastered is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPracticeSession(data, sessionId) {
+      return data.keys().hasAll([
+          'id', 'type', 'title', 'cefrEstimate', 'score', 'summaryRu', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'title', 'cefrEstimate', 'score', 'summaryRu', 'userText', 'createdAt'
+        ])
+        && data.id is string && data.id == sessionId && isValidId(data.id)
+        && data.type is string && data.type.size() <= 30 && data.type in ['speaking', 'writing', 'listening', 'reading', 'diagnostic']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.cefrEstimate is string && data.cefrEstimate.size() >= 1 && data.cefrEstimate.size() <= 20
+        && data.score is number && data.score >= 0 && data.score <= 100
+        && data.summaryRu is string && data.summaryRu.size() <= 1200
+        && (!('userText' in data) || (data.userText is string && data.userText.size() <= 4000))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSpeakingDialogue(data, dialogueId) {
+      return data.keys().hasAll([
+          'id', 'scenarioId', 'scenarioTitleEn', 'scenarioTitleRu', 'mode',
+          'turnCount', 'lastCefr', 'lastScore', 'turns', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'scenarioId', 'scenarioTitleEn', 'scenarioTitleRu', 'mode',
+          'turnCount', 'lastCefr', 'lastScore', 'turns', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == dialogueId && isValidId(data.id)
+        && data.scenarioId is string && data.scenarioId.size() >= 1 && data.scenarioId.size() <= 80
+        && data.scenarioTitleEn is string && data.scenarioTitleEn.size() >= 1 && data.scenarioTitleEn.size() <= 180
+        && data.scenarioTitleRu is string && data.scenarioTitleRu.size() >= 1 && data.scenarioTitleRu.size() <= 180
+        && data.mode is string && data.mode.size() <= 20 && data.mode in ['roleplay', 'monologue']
+        && data.turnCount is number && data.turnCount >= 1 && data.turnCount <= 40
+        && data.lastCefr is string && data.lastCefr.size() >= 1 && data.lastCefr.size() <= 20
+        && data.lastScore is number && data.lastScore >= 0 && data.lastScore <= 100
+        && data.turns is list && data.turns.size() >= 1 && data.turns.size() <= 40
+        && data.turns[0] is map
+        && data.turns[0].keys().hasAll(['role', 'text'])
+        && data.turns[0].role is string && data.turns[0].role in ['user', 'assistant']
+        && data.turns[0].text is string && data.turns[0].text.size() <= 3000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'currentEstimate', 'streakDays', 'lastActiveDate', 'totalXp',
+          'diagnosticCompleted', 'skillScores', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /vocabProgress/{wordId} {
+        allow get: if isValidId(userId) && isValidId(wordId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(wordId) && isOwner(userId)
+          && isValidVocabProgress(incoming(), wordId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(wordId) && isOwner(userId)
+          && isValidVocabProgress(incoming(), wordId)
+          && incoming().wordId == existing().wordId
+          && incoming().isCustom == existing().isCustom
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'intervalDays', 'easeFactor', 'repetitions', 'status',
+            'nextReviewAt', 'lastReviewedAt', 'updatedAt',
+            'translationRu', 'definitionEn', 'exampleEn', 'exampleRu', 'collocations', 'nuanceRu'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(wordId) && isOwner(userId);
+      }
+
+      match /moduleProgress/{moduleId} {
+        allow get: if isValidId(userId) && isValidId(moduleId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(moduleId) && isOwner(userId)
+          && isValidModuleProgress(incoming(), moduleId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(moduleId) && isOwner(userId)
+          && isValidModuleProgress(incoming(), moduleId)
+          && incoming().moduleId == existing().moduleId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'completedExerciseIds', 'correctCount', 'attemptCount',
+            'bestScore', 'mastered', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /practiceSessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(sessionId) && isOwner(userId)
+          && isValidPracticeSession(incoming(), sessionId)
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /speakingHistory/{dialogueId} {
+        allow get: if isValidId(userId) && isValidId(dialogueId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(dialogueId) && isOwner(userId)
+          && isValidSpeakingDialogue(incoming(), dialogueId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(dialogueId) && isOwner(userId)
+          && isValidSpeakingDialogue(incoming(), dialogueId)
+          && incoming().id == existing().id
+          && incoming().scenarioId == existing().scenarioId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'turnCount', 'lastCefr', 'lastScore', 'turns', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(dialogueId) && isOwner(userId);
+      }
+    }
+  }
+}
