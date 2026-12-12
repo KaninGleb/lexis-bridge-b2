@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LexisBridge B2 — Студия изучения английского A2–B1 → B2</title>
+    <meta name="description" content="Платформа для системного перехода с уровня английского A2–B1 на уверенный Upper-Intermediate (B2): 300+ карточек SM-2, 16 грамматических модулей, аудирование, разговорный AI-тренажёр, чтение и письмо." />
+    <meta property="og:title" content="LexisBridge B2 — Студия изучения английского A2–B1 → B2" />
+    <meta property="og:description" content="Платформа для системного перехода с уровня английского A2–B1 на уверенный Upper-Intermediate (B2): 300+ карточек SM-2, 16 грамматических модулей, аудирование, разговорный AI-тренажёр, чтение и письмо." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('lexisbridge_theme_v1');
+          if (t === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          }
+          var l = localStorage.getItem('lexisbridge_lang_v1');
+          if (l === 'en' || l === 'ru') {
+            document.documentElement.lang = l;
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F1F5F9] antialiased selection:bg-[#1D4ED8]/15 dark:selection:bg-[#3B82F6]/25 selection:text-[#1D4ED8] dark:selection:text-[#60A5FA]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
